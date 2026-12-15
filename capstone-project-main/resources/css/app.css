@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    background: #fcfbfe;
+    font-family: 'Manrope', 'Figtree', ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+html[lang="ar"] body {
+    font-family: 'Tajawal', 'Figtree', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* The forms plugin draws select arrows on the right by default. */
+html[dir="rtl"] select:not([multiple]):not([size]) {
+    background-position: left 0.5rem center;
+    padding-inline-end: 2rem;
+    padding-inline-start: 0.75rem;
+}
+
+input[type="email"],
+input[type="url"],
+input[type="tel"] {
+    direction: ltr;
+    text-align: start;
+}
+
+::selection {
+    color: #fff;
+    background: #6330d4;
+}
+
+/* Safe area support for mobile devices */
+@supports (padding: env(safe-area-inset-bottom)) {
+    .pb-safe {
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .mb-safe {
+        margin-bottom: env(safe-area-inset-bottom);
+    }
+    .bottom-safe {
+        bottom: env(safe-area-inset-bottom);
+    }
+}
+
+/* Smooth scrollbar */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: #d7c9ef transparent;
+}
+*::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+    background: #d7c9ef;
+    border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+    background: #b69aef;
+}
+
+/* Keep keyboard focus visible on touch, mouse, and keyboard devices. */
+:focus-visible {
+    outline: 3px solid #6330d4;
+    outline-offset: 3px;
+}
+
+/* Page transition */
+.page-enter {
+    opacity: 0;
+    transform: translateY(8px);
+}
+.page-enter-active {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 200ms ease-out, transform 200ms ease-out;
+}
+
+/* Hide scrollbar for bottom tab bar areas */
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}

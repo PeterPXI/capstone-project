@@ -1,0 +1,4 @@
+const ts = require('typescript'); const fs = require('fs'); const path = require('path');
+const roots = ['Admin','Conversations','Deals','Offers','Notifications'].map(x=>'resources/js/Pages/'+x); let files=[];
+function walk(dir){for(const d of fs.readdirSync(dir,{withFileTypes:true})){let p=path.join(dir,d.name);if(d.isDirectory())walk(p);else if(p.endsWith('.tsx'))files.push(p)}}roots.forEach(walk);
+const texts=new Set(); for(const f of files){const src=fs.readFileSync(f,'utf8');const ast=ts.createSourceFile(f,src,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);function visit(n){if(ts.isJsxText(n)){const s=n.text.trim().replace(/\s+/g,' ');if(s && /[A-Za-z]/.test(s))texts.add(s)}if(ts.isJsxAttribute(n)&&['title','aria-label','placeholder'].includes(n.name.text)&&n.initializer&&ts.isStringLiteral(n.initializer))texts.add(n.initializer.text); ts.forEachChild(n,visit)}visit(ast)}console.log([...texts].sort().join('\n'));

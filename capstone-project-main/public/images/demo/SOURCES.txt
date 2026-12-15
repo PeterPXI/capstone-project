@@ -1,0 +1,14 @@
+These locally stored photographs are Unsplash images used only as illustrative demo
+photos. They do not depict the fictional businesses in the sample listings.
+Unsplash license: https://unsplash.com/license
+
+cairo-cafe.jpg: https://images.unsplash.com/photo-1554118811-1e0d58224f24
+alexandria-bistro.jpg: https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
+giza-bakery.jpg: https://images.unsplash.com/photo-1509440159596-0249088772ff
+cairo-retail.jpg: https://images.unsplash.com/photo-1441986300917-64674bd600d8
+luxor-specialty-shop.jpg: https://images.unsplash.com/photo-1523275335684-37898b6baf30
+remote-agency.jpg: https://images.unsplash.com/photo-1497366754035-f200968a6e72
+fitness-studio.jpg: https://images.unsplash.com/photo-1534438327276-14e5300c3a48
+red-sea-hotel.jpg: https://images.unsplash.com/photo-1566073771259-6a8506099945
+industrial-workshop.jpg: https://images.unsplash.com/photo-1567789884554-0b844b597180
+beauty-salon.jpg: https://images.unsplash.com/photo-1522337360788-8b13dee7a37e
