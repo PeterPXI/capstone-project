@@ -83,6 +83,11 @@ class BusinessListing extends Model
         return $this->hasMany(Deal::class, 'business_listing_id');
     }
 
+    public function reports(): HasMany
+    {
+        return $this->hasMany(ListingReport::class, 'business_listing_id');
+    }
+
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_PUBLISHED)

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SellerProfile extends Model
 {
-    protected $fillable = ['phone', 'company_name', 'website', 'verification_status', 'verification_metadata'];
+    protected $fillable = ['phone', 'company_name', 'website'];
 
     protected function casts(): array
     {

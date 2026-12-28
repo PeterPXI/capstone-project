@@ -1,3 +1,4 @@
+import { t, formatNumber } from '@/lib/i18n';
 import { Link, usePage } from '@inertiajs/react';
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import type { PageProps } from '@/types';
@@ -7,6 +8,7 @@ function SidebarLink({ href, active, icon, children, badge }: { href: string; ac
     return (
         <Link
             href={href}
+            aria-current={active ? 'page' : undefined}
             className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition duration-150 ${
                 active
                     ? 'bg-[#f2edfb] text-[#6330d4]'
@@ -19,7 +21,7 @@ function SidebarLink({ href, active, icon, children, badge }: { href: string; ac
             <span className="flex-1 truncate">{children}</span>
             {badge !== undefined && badge > 0 && (
                 <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#6330d4] px-1.5 text-[10px] font-bold text-white">
-                    {badge > 99 ? '99+' : badge}
+                    {badge > 99 ? `${formatNumber(99)}+` : formatNumber(badge)}
                 </span>
             )}
         </Link>
@@ -48,38 +50,40 @@ export default function Sidebar() {
     const unreadCount = page.notifications?.unreadCount ?? 0;
 
     return (
-        <aside className="hidden md:flex md:w-[260px] md:shrink-0 md:flex-col md:border-r md:border-[#eae7ef] md:bg-white">
+        <aside className="hidden md:fixed md:inset-y-0 md:start-0 md:z-30 md:flex md:w-[260px] md:shrink-0 md:flex-col md:border-e md:border-[#eae7ef] md:bg-white">
             {/* Logo */}
             <div className="flex h-[70px] items-center px-5">
-                <Link href="/">
+                <Link href={route('dashboard')} aria-label={t("Your dashboard")}>
                     <ApplicationLogo className="block h-auto w-32" />
                 </Link>
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Sidebar navigation">
-                <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">Main</p>
-                <SidebarLink href={route('dashboard')} active={route().current('dashboard')} icon={icons.dashboard}>Dashboard</SidebarLink>
-                <SidebarLink href={route('businesses.index')} active={route().current('businesses.*')} icon={icons.explore}>Explore businesses</SidebarLink>
-                <SidebarLink href={route('recommendations.index')} active={route().current('recommendations.*')} icon={icons.offers}>Recommendations</SidebarLink>
+            <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label={t("Sidebar navigation")}>
+                <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">{t("Main")}</p>
+                <SidebarLink href={route('dashboard')} active={route().current('dashboard')} icon={icons.dashboard}>{t("Dashboard")}</SidebarLink>
+                <SidebarLink href={route('businesses.index')} active={route().current('businesses.*')} icon={icons.explore}>{t("Explore businesses")}</SidebarLink>
+                {user.is_buyer && (
+                    <SidebarLink href={route('recommendations.index')} active={route().current('recommendations.*')} icon={icons.offers}>{t("Recommendations")}</SidebarLink>
+                )}
 
-                <p className="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">Workspace</p>
-                <SidebarLink href={route('offers.index')} active={route().current('offers.*')} icon={icons.offers}>Offers</SidebarLink>
-                <SidebarLink href={route('conversations.index')} active={route().current('conversations.*')} icon={icons.messages}>Messages</SidebarLink>
-                <SidebarLink href={route('deals.index')} active={route().current('deals.*')} icon={icons.deals}>Deals</SidebarLink>
-                <SidebarLink href={route('notifications.index')} active={route().current('notifications.*')} icon={icons.updates} badge={unreadCount}>Updates</SidebarLink>
+                <p className="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">{t("Workspace")}</p>
+                <SidebarLink href={route('offers.index')} active={route().current('offers.*')} icon={icons.offers}>{t("Offers")}</SidebarLink>
+                <SidebarLink href={route('conversations.index')} active={route().current('conversations.*')} icon={icons.messages}>{t("Messages")}</SidebarLink>
+                <SidebarLink href={route('deals.index')} active={route().current('deals.*')} icon={icons.deals}>{t("Deals")}</SidebarLink>
+                <SidebarLink href={route('notifications.index')} active={route().current('notifications.*')} icon={icons.updates} badge={unreadCount}>{t("Updates")}</SidebarLink>
 
                 {user.is_seller && (
                     <>
-                        <p className="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">Seller</p>
-                        <SidebarLink href={route('seller.listings.index')} active={route().current('seller.listings.*')} icon={icons.listings}>My listings</SidebarLink>
+                        <p className="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">{t("Seller")}</p>
+                        <SidebarLink href={route('seller.listings.index')} active={route().current('seller.listings.*')} icon={icons.listings}>{t("My listings")}</SidebarLink>
                     </>
                 )}
 
                 {user.is_admin && (
                     <>
-                        <p className="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">Admin</p>
-                        <SidebarLink href={route('admin.dashboard')} active={route().current('admin.*')} icon={icons.admin}>Admin panel</SidebarLink>
+                        <p className="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">{t("Admin")}</p>
+                        <SidebarLink href={route('admin.dashboard')} active={route().current('admin.*')} icon={icons.admin}>{t("Admin panel")}</SidebarLink>
                     </>
                 )}
             </nav>
@@ -102,7 +106,7 @@ export default function Sidebar() {
                     className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-[#777286] transition hover:bg-[#fef2f2] hover:text-red-600"
                 >
                     {icons.logout}
-                    Log out
+                    {t('Log out')}
                 </Link>
             </div>
         </aside>

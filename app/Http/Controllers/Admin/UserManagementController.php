@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
-use App\Models\SellerProfile;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,12 +43,12 @@ class UserManagementController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $profile = SellerProfile::query()->firstOrCreate(['user_id' => $user->id]);
+        $profile = $user->sellerProfile()->firstOrCreate([]);
         $metadata = $profile->verification_metadata ?? [];
-        $profile->update([
+        $profile->forceFill([
             'verification_status' => $data['status'],
             'verification_metadata' => [...$metadata, 'admin_notes' => $data['notes'] ?? null, 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()->toIso8601String()],
-        ]);
+        ])->save();
         AuditLog::query()->create([
             'actor_id' => $request->user()->id,
             'action' => 'seller_verification_'.$data['status'],
@@ -59,6 +58,6 @@ class UserManagementController extends Controller
             'created_at' => now(),
         ]);
 
-        return back()->with('success', 'Seller verification status was updated.');
+        return back()->with('success', __('Seller verification status was updated.'));
     }
 }

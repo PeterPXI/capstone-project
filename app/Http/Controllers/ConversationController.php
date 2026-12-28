@@ -6,6 +6,7 @@ use App\Models\Conversation;
 use App\Notifications\MarketplaceActivityNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -73,16 +74,22 @@ class ConversationController extends Controller
         abort_unless(in_array($user->id, [$conversation->buyer_id, $conversation->seller_id], true), 404);
         $data = $request->validate(['body' => ['required', 'string', 'min:1', 'max:5000']]);
 
+        $recipient = $conversation->buyer_id === $user->id ? $conversation->seller : $conversation->buyer;
+        if ($recipient->trashed()) {
+            throw ValidationException::withMessages([
+                'body' => __('You cannot send messages because the other account is no longer active.'),
+            ]);
+        }
+
         $conversation->messages()->create(['sender_id' => $user->id, 'body' => $data['body']]);
         $conversation->update(['last_message_at' => now()]);
 
-        $recipient = $conversation->buyer_id === $user->id ? $conversation->seller : $conversation->buyer;
-        abort_if($recipient->trashed(), 409);
         $recipient->notify(new MarketplaceActivityNotification(
             'message_received',
             'New message',
-            "{$user->name} sent you a message about {$conversation->listing->title}.",
+            ':name sent you a message about :listing.',
             route('conversations.show', $conversation),
+            ['name' => $user->name, 'listing' => $conversation->listing->title],
         ));
 
         return back();

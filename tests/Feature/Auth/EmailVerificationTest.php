@@ -22,6 +22,19 @@ class EmailVerificationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_unverified_accounts_cannot_open_marketplace_workflows(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->get('/deals')
+            ->assertRedirect(route('verification.notice'));
+
+        $user->markEmailAsVerified();
+
+        $this->get('/deals')->assertOk();
+    }
+
     public function test_email_can_be_verified(): void
     {
         $user = User::factory()->unverified()->create();

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ListingReport;
+use App\Notifications\MarketplaceActivityNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,14 +79,15 @@ class ListingReportReviewController extends Controller
         });
 
         if ($data['unpublish_listing'] && ! $resolvedReport->listing->seller->trashed()) {
-            $resolvedReport->listing->seller->notify(new \App\Notifications\MarketplaceActivityNotification(
+            $resolvedReport->listing->seller->notify(new MarketplaceActivityNotification(
                 'listing_paused',
                 'Listing paused after review',
-                "{$resolvedReport->listing->title} was paused. Review details are available in your seller workspace.",
+                ':listing was paused. Review details are available in your seller workspace.',
                 route('seller.listings.index'),
+                ['listing' => $resolvedReport->listing->title],
             ));
         }
 
-        return back()->with('success', 'The report review was recorded.');
+        return back()->with('success', __('The report review was recorded.'));
     }
 }

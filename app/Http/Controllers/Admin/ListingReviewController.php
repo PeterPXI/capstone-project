@@ -9,6 +9,7 @@ use App\Models\BusinessListing;
 use App\Notifications\MarketplaceActivityNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -33,55 +34,66 @@ class ListingReviewController extends Controller
                 'submittedAt' => $listing->submitted_at?->toDateTimeString(),
             ]),
             'total' => $listings->total(),
+            'links' => $listings->linkCollection(),
         ]);
     }
 
     public function approve(Request $request, BusinessListing $listing): RedirectResponse
     {
         abort_unless($request->user()->is_admin, 403);
-        abort_unless($listing->status === BusinessListing::STATUS_PENDING_REVIEW, 409);
+        $listing = DB::transaction(function () use ($request, $listing) {
+            $lockedListing = BusinessListing::query()->lockForUpdate()->findOrFail($listing->id);
+            abort_unless($lockedListing->status === BusinessListing::STATUS_PENDING_REVIEW, 409);
 
-        $listing->update([
-            'status' => BusinessListing::STATUS_PUBLISHED,
-            'reviewed_at' => now(),
-            'published_at' => now(),
-            'moderation_notes' => null,
-        ]);
-        AuditLog::query()->create([
-            'actor_id' => $request->user()->id,
-            'action' => 'listing_approved',
-            'subject_type' => BusinessListing::class,
-            'subject_id' => $listing->id,
-            'metadata' => ['slug' => $listing->slug],
-            'created_at' => now(),
-        ]);
-        $listing->seller->notify(new MarketplaceActivityNotification('listing_approved', 'Your listing is live', "{$listing->title} is now published in the marketplace.", route('businesses.show', $listing)));
+            $lockedListing->update([
+                'status' => BusinessListing::STATUS_PUBLISHED,
+                'reviewed_at' => now(),
+                'published_at' => now(),
+                'moderation_notes' => null,
+            ]);
+            AuditLog::query()->create([
+                'actor_id' => $request->user()->id,
+                'action' => 'listing_approved',
+                'subject_type' => BusinessListing::class,
+                'subject_id' => $lockedListing->id,
+                'metadata' => ['slug' => $lockedListing->slug],
+                'created_at' => now(),
+            ]);
 
-        return back()->with('success', 'The listing is now published.');
+            return $lockedListing->load('seller');
+        });
+        $listing->seller->notify(new MarketplaceActivityNotification('listing_approved', 'Your listing is live', ':listing is now published in the marketplace.', route('businesses.show', $listing), ['listing' => $listing->title]));
+
+        return back()->with('success', __('The listing is now published.'));
     }
 
     public function reject(Request $request, BusinessListing $listing): RedirectResponse
     {
         abort_unless($request->user()->is_admin, 403);
-        abort_unless($listing->status === BusinessListing::STATUS_PENDING_REVIEW, 409);
-
         $validated = $request->validate(['reason' => ['required', 'string', 'min:8', 'max:2000']]);
-        $listing->update([
-            'status' => BusinessListing::STATUS_REJECTED,
-            'reviewed_at' => now(),
-            'published_at' => null,
-            'moderation_notes' => $validated['reason'],
-        ]);
-        AuditLog::query()->create([
-            'actor_id' => $request->user()->id,
-            'action' => 'listing_rejected',
-            'subject_type' => BusinessListing::class,
-            'subject_id' => $listing->id,
-            'metadata' => ['slug' => $listing->slug],
-            'created_at' => now(),
-        ]);
-        $listing->seller->notify(new MarketplaceActivityNotification('listing_changes_requested', 'Changes requested', "Review notes were added to {$listing->title}.", route('seller.listings.edit', $listing)));
+        $listing = DB::transaction(function () use ($request, $listing, $validated) {
+            $lockedListing = BusinessListing::query()->lockForUpdate()->findOrFail($listing->id);
+            abort_unless($lockedListing->status === BusinessListing::STATUS_PENDING_REVIEW, 409);
 
-        return back()->with('success', 'The listing was returned to the seller with review notes.');
+            $lockedListing->update([
+                'status' => BusinessListing::STATUS_REJECTED,
+                'reviewed_at' => now(),
+                'published_at' => null,
+                'moderation_notes' => $validated['reason'],
+            ]);
+            AuditLog::query()->create([
+                'actor_id' => $request->user()->id,
+                'action' => 'listing_rejected',
+                'subject_type' => BusinessListing::class,
+                'subject_id' => $lockedListing->id,
+                'metadata' => ['slug' => $lockedListing->slug],
+                'created_at' => now(),
+            ]);
+
+            return $lockedListing->load('seller');
+        });
+        $listing->seller->notify(new MarketplaceActivityNotification('listing_changes_requested', 'Changes requested', 'Review notes were added to :listing.', route('seller.listings.edit', $listing), ['listing' => $listing->title]));
+
+        return back()->with('success', __('The listing was returned to the seller with review notes.'));
     }
 }

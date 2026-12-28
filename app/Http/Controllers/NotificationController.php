@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Notifications\MarketplaceActivityNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -18,8 +19,8 @@ class NotificationController extends Controller
             'notifications' => $notifications->getCollection()->map(fn ($notification) => [
                 'id' => $notification->id,
                 'activity' => $notification->data['activity'] ?? 'activity',
-                'title' => $notification->data['title'] ?? 'DealExit update',
-                'body' => $notification->data['body'] ?? '',
+                'title' => MarketplaceActivityNotification::localizedData($notification->data)['title'],
+                'body' => MarketplaceActivityNotification::localizedData($notification->data)['body'],
                 'url' => $notification->data['url'] ?? route('dashboard'),
                 'createdAt' => $notification->created_at->toDateTimeString(),
                 'readAt' => $notification->read_at?->toDateTimeString() ?? now()->toDateTimeString(),

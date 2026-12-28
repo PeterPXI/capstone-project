@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Deal;
 use App\Models\BusinessListing;
+use App\Models\Deal;
 use App\Notifications\MarketplaceActivityNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,6 +34,7 @@ class DealController extends Controller
                 'otherParty' => $deal->buyer_id === $userId ? $deal->seller->name : $deal->buyer->name,
                 'updatedAt' => $deal->updated_at->toDateTimeString(),
             ]),
+            'links' => $deals->linkCollection(),
         ]);
     }
 
@@ -55,7 +56,7 @@ class DealController extends Controller
                 'otherParty' => $deal->buyer_id === $request->user()->id ? $deal->seller->name : $deal->buyer->name,
                 'events' => $deal->events->map(fn ($event) => [
                     'status' => $event->status,
-                    'summary' => $event->summary,
+                    'summary' => $event->localizedSummary(),
                     'actor' => $event->actor?->name ?? 'DealExit',
                     'occurredAt' => $event->occurred_at->toDateTimeString(),
                 ]),
@@ -106,11 +107,12 @@ class DealController extends Controller
             $recipient->notify(new MarketplaceActivityNotification(
                 'deal_updated',
                 'Deal progress updated',
-                "The deal for {$deal->listing->title} moved to {$data['status']}.",
+                'The deal for :listing moved to :status.',
                 route('deals.show', $deal),
+                ['listing' => $deal->listing->title, 'status' => $data['status']],
             ));
         }
 
-        return back()->with('success', 'Deal progress was updated.');
+        return back()->with('success', __('Deal progress was updated.'));
     }
 }

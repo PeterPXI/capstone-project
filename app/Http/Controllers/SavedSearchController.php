@@ -32,13 +32,13 @@ class SavedSearchController extends Controller
         }
         $request->user()->savedSearches()->create(['name' => $data['name'], 'criteria' => $criteria]);
 
-        return back()->with('success', 'The search was saved to your account.');
+        return back()->with('success', __('The search was saved to your account.'));
     }
 
     public function destroy(Request $request, int $savedSearch): RedirectResponse
     {
         $request->user()->savedSearches()->whereKey($savedSearch)->delete();
 
-        return back()->with('success', 'The saved search was removed.');
+        return back()->with('success', __('The saved search was removed.'));
     }
 }

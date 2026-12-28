@@ -13,6 +13,24 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
+html[lang="ar"] body {
+    font-family: 'Tajawal', 'Figtree', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* The forms plugin draws select arrows on the right by default. */
+html[dir="rtl"] select:not([multiple]):not([size]) {
+    background-position: left 0.5rem center;
+    padding-inline-end: 2rem;
+    padding-inline-start: 0.75rem;
+}
+
+input[type="email"],
+input[type="url"],
+input[type="tel"] {
+    direction: ltr;
+    text-align: start;
+}
+
 ::selection {
     color: #fff;
     background: #6330d4;
@@ -51,12 +69,10 @@ body {
     background: #b69aef;
 }
 
-/* Touch-friendly focus styles */
-@media (pointer: coarse) {
-    :focus-visible {
-        outline: 2px solid #6330d4;
-        outline-offset: 2px;
-    }
+/* Keep keyboard focus visible on touch, mouse, and keyboard devices. */
+:focus-visible {
+    outline: 3px solid #6330d4;
+    outline-offset: 3px;
 }
 
 /* Page transition */

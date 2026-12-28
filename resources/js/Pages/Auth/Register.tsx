@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+import GoogleAuthButton from '@/Components/GoogleAuthButton';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -25,11 +27,18 @@ export default function Register() {
 
     return (
         <GuestLayout>
-            <Head title="Register" />
+            <Head title={t("Register")} />
+
+            <GoogleAuthButton
+                href={route('auth.google.redirect', {
+                    account_type: data.account_type,
+                })}
+                label="Sign up with Google"
+            />
 
             <form onSubmit={submit}>
                 <div>
-                    <InputLabel htmlFor="name" value="Name" />
+                    <InputLabel htmlFor="name" value={t("Name")} />
 
                     <TextInput
                         id="name"
@@ -46,7 +55,7 @@ export default function Register() {
                 </div>
 
                 <div className="mt-4">
-                    <InputLabel htmlFor="email" value="Email" />
+                    <InputLabel htmlFor="email" value={t("Email")} />
 
                     <TextInput
                         id="email"
@@ -63,7 +72,7 @@ export default function Register() {
                 </div>
 
                 <div className="mt-4">
-                    <InputLabel htmlFor="account_type" value="I’m here to" />
+                    <InputLabel htmlFor="account_type" value={t("I’m here to")} />
                     <select
                         id="account_type"
                         name="account_type"
@@ -72,15 +81,15 @@ export default function Register() {
                         className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                         required
                     >
-                        <option value="buyer">Buy a business</option>
-                        <option value="seller">Sell a business</option>
-                        <option value="both">Buy and sell businesses</option>
+                        <option value="buyer">{t("Buy a business")}</option>
+                        <option value="seller">{t("Sell a business")}</option>
+                        <option value="both">{t("Buy and sell businesses")}</option>
                     </select>
                     <InputError message={errors.account_type} className="mt-2" />
                 </div>
 
                 <div className="mt-4">
-                    <InputLabel htmlFor="password" value="Password" />
+                    <InputLabel htmlFor="password" value={t("Password")} />
 
                     <TextInput
                         id="password"
@@ -99,7 +108,7 @@ export default function Register() {
                 <div className="mt-4">
                     <InputLabel
                         htmlFor="password_confirmation"
-                        value="Confirm Password"
+                        value={t("Confirm Password")}
                     />
 
                     <TextInput
@@ -125,13 +134,9 @@ export default function Register() {
                     <Link
                         href={route('login')}
                         className="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                    >
-                        Already registered?
-                    </Link>
+                    >{t("Already registered?")} </Link>
 
-                    <PrimaryButton className="ms-4" disabled={processing}>
-                        Register
-                    </PrimaryButton>
+                    <PrimaryButton className="ms-4" disabled={processing}>{t("Register")} </PrimaryButton>
                 </div>
             </form>
         </GuestLayout>

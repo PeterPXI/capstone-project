@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
-use App\Models\BusinessListing;
 use App\Models\BusinessCategory;
+use App\Models\BusinessListing;
 use App\Models\Deal;
 use App\Models\ListingReport;
+use App\Models\Offer;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,7 +25,7 @@ class DashboardController extends Controller
         $series = collect([
             'Accounts' => User::class,
             'Listings' => BusinessListing::class,
-            'Offers' => \App\Models\Offer::class,
+            'Offers' => Offer::class,
             'Deals' => Deal::class,
         ])->mapWithKeys(function (string $model, string $label) use ($start, $days) {
             $counts = $model::query()->where('created_at', '>=', $start)
@@ -47,12 +47,12 @@ class DashboardController extends Controller
             ],
             'activity' => AuditLog::query()->with('actor:id,name')->latest('created_at')->limit(12)->get()->map(fn (AuditLog $log) => [
                 'action' => $log->action,
-                'actor' => $log->actor?->name ?? 'System',
+                'actor' => $log->actor?->name ?? __('System'),
                 'subject' => class_basename($log->subject_type ?? 'Record'),
                 'occurredAt' => $log->created_at?->toDateTimeString(),
             ]),
             'analytics' => [
-                'labels' => $days->map(fn (string $day) => Carbon::parse($day)->format('M j'))->all(),
+                'labels' => $days->all(),
                 'series' => $series,
             ],
         ]);

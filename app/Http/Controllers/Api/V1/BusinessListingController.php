@@ -30,16 +30,22 @@ class BusinessListingController extends Controller
 
         $listings = BusinessListing::published()
             ->with(['category:id,name,slug', 'images:id,business_listing_id,path,alt_text'])
-            ->when($filters['search'] ?? null, fn ($query, string $search) => $query->where(function ($query) use ($search) {
-                $query->where('title', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhereHas('category', fn ($category) => $category->where('name', 'like', "%{$search}%"));
-            }))
-            ->when($filters['location'] ?? null, fn ($query, string $location) => $query->where(function ($query) use ($location) {
-                $query->where('city', 'like', "%{$location}%")
-                    ->orWhere('region', 'like', "%{$location}%")
-                    ->orWhere('country_code', 'like', "%{$location}%");
-            }))
+            ->when($filters['search'] ?? null, function ($query, string $search) {
+                $escaped = addcslashes($search, '%_\\');
+                $query->where(function ($query) use ($escaped) {
+                    $query->where('title', 'like', "%{$escaped}%")
+                        ->orWhere('description', 'like', "%{$escaped}%")
+                        ->orWhereHas('category', fn ($category) => $category->where('name', 'like', "%{$escaped}%"));
+                });
+            })
+            ->when($filters['location'] ?? null, function ($query, string $location) {
+                $escaped = addcslashes($location, '%_\\');
+                $query->where(function ($query) use ($escaped) {
+                    $query->where('city', 'like', "%{$escaped}%")
+                        ->orWhere('region', 'like', "%{$escaped}%")
+                        ->orWhere('country_code', 'like', "%{$escaped}%");
+                });
+            })
             ->when($filters['category'] ?? null, fn ($query, string $category) => $query->whereHas('category', fn ($q) => $q->where('slug', $category)))
             ->when($filters['currency'] ?? null, fn ($query, string $currency) => $query->where('currency_code', strtoupper($currency)))
             ->when(isset($filters['min_price']), fn ($query) => $query->where('asking_price', '>=', $filters['min_price']))

@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\BusinessCategory;
+use App\Models\BusinessListing;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
-use App\Models\BusinessCategory;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -67,7 +68,7 @@ class ProfileController extends Controller
             'preferences' => ['category_slugs' => $data['category_slugs'] ?? []],
         ]);
 
-        return Redirect::route('profile.edit')->with('success', 'Buyer preferences were saved.');
+        return Redirect::route('profile.edit')->with('success', __('Buyer preferences were saved.'));
     }
 
     public function updateSellerProfile(Request $request): RedirectResponse
@@ -82,15 +83,14 @@ class ProfileController extends Controller
         $profile = $user->sellerProfile()->firstOrCreate([]);
         $identityChanged = $profile->company_name !== ($data['company_name'] ?? null)
             || $profile->website !== ($data['website'] ?? null);
-        $profile->update([
-            ...$data,
-            ...($identityChanged && $profile->verification_status === 'verified' ? [
-                'verification_status' => 'unverified',
-                'verification_metadata' => null,
-            ] : []),
-        ]);
+        $profile->fill($data);
+        if ($identityChanged && $profile->verification_status === 'verified') {
+            $profile->verification_status = 'unverified';
+            $profile->verification_metadata = null;
+        }
+        $profile->save();
 
-        return Redirect::route('profile.edit')->with('success', 'Seller profile details were saved.');
+        return Redirect::route('profile.edit')->with('success', __('Seller profile details were saved.'));
     }
 
     /**
@@ -105,9 +105,9 @@ class ProfileController extends Controller
         $user = $request->user();
 
         $user->businessListings()->whereIn('status', [
-            \App\Models\BusinessListing::STATUS_PUBLISHED,
-            \App\Models\BusinessListing::STATUS_PENDING_REVIEW,
-        ])->update(['status' => \App\Models\BusinessListing::STATUS_PAUSED, 'published_at' => null]);
+            BusinessListing::STATUS_PUBLISHED,
+            BusinessListing::STATUS_PENDING_REVIEW,
+        ])->update(['status' => BusinessListing::STATUS_PAUSED, 'published_at' => null]);
 
         Auth::logout();
 

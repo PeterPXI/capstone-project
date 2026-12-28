@@ -20,8 +20,14 @@ export interface MarketplaceNotification {
 export type PageProps<
     T extends Record<string, unknown> = Record<string, unknown>,
 > = T & {
+    locale: 'en' | 'ar';
+    localeChosen: boolean;
     auth: {
         user: User;
+    };
+    flash?: {
+        success?: string | null;
+        error?: string | null;
     };
     notifications: {
         unreadCount: number;

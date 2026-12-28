@@ -1,6 +1,8 @@
-import { Dialog, DialogPanel, Transition, TransitionChild } from '@headlessui/react';
+import { t, formatNumber } from '@/lib/i18n';
+import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import { Link, usePage } from '@inertiajs/react';
 import ApplicationLogo from '@/Components/ApplicationLogo';
+import LanguageSwitcher from '@/Components/LanguageSwitcher';
 import { icons } from '@/Components/Sidebar';
 import type { PageProps } from '@/types';
 
@@ -9,6 +11,7 @@ function DrawerLink({ href, active, icon, children, badge, onClick }: { href: st
         <Link
             href={href}
             onClick={onClick}
+            aria-current={active ? 'page' : undefined}
             className={`flex items-center gap-3 rounded-xl px-3 py-3 text-[14px] font-medium transition ${
                 active
                     ? 'bg-[#f2edfb] text-[#6330d4]'
@@ -21,7 +24,7 @@ function DrawerLink({ href, active, icon, children, badge, onClick }: { href: st
             <span className="flex-1">{children}</span>
             {badge !== undefined && badge > 0 && (
                 <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#6330d4] px-1.5 text-[10px] font-bold text-white">
-                    {badge > 99 ? '99+' : badge}
+                    {badge > 99 ? `${formatNumber(99)}+` : formatNumber(badge)}
                 </span>
             )}
         </Link>
@@ -49,19 +52,20 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
 
                 <TransitionChild
                     enter="ease-out duration-300"
-                    enterFrom="-translate-x-full"
+                    enterFrom="ltr:-translate-x-full rtl:translate-x-full"
                     enterTo="translate-x-0"
                     leave="ease-in duration-200"
                     leaveFrom="translate-x-0"
-                    leaveTo="-translate-x-full"
+                    leaveTo="ltr:-translate-x-full rtl:translate-x-full"
                 >
-                    <DialogPanel className="fixed inset-y-0 left-0 w-[280px] overflow-y-auto bg-white shadow-2xl">
+                    <DialogPanel className="fixed inset-y-0 start-0 w-[280px] max-w-[90vw] overflow-y-auto bg-white shadow-2xl">
+                        <DialogTitle className="sr-only">{t("Workspace navigation")}</DialogTitle>
                         {/* Header */}
                         <div className="flex h-[60px] items-center justify-between px-4">
-                            <Link href="/" onClick={onClose}>
+                            <Link href={route('dashboard')} onClick={onClose}>
                                 <ApplicationLogo className="h-auto w-28" />
                             </Link>
-                            <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f5f3f8] text-[#777286]" aria-label="Close menu">
+                            <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f5f3f8] text-[#777286]" aria-label={t("Close menu")}>
                                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
                             </button>
                         </div>
@@ -80,36 +84,39 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
                         </div>
 
                         {/* Navigation */}
-                        <nav className="space-y-1 px-3 py-4" aria-label="Mobile navigation">
-                            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">Main</p>
-                            <DrawerLink href={route('dashboard')} active={route().current('dashboard')} icon={icons.dashboard} onClick={onClose}>Dashboard</DrawerLink>
-                            <DrawerLink href={route('businesses.index')} active={route().current('businesses.*')} icon={icons.explore} onClick={onClose}>Explore businesses</DrawerLink>
-                            <DrawerLink href={route('recommendations.index')} active={route().current('recommendations.*')} icon={icons.offers} onClick={onClose}>Recommendations</DrawerLink>
+                        <nav className="space-y-1 px-3 py-4" aria-label={t("Mobile navigation")}>
+                            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">{t("Main")}</p>
+                            <DrawerLink href={route('dashboard')} active={route().current('dashboard')} icon={icons.dashboard} onClick={onClose}>{t("Dashboard")}</DrawerLink>
+                            <DrawerLink href={route('businesses.index')} active={route().current('businesses.*')} icon={icons.explore} onClick={onClose}>{t("Explore businesses")}</DrawerLink>
+                            {user.is_buyer && (
+                                <DrawerLink href={route('recommendations.index')} active={route().current('recommendations.*')} icon={icons.offers} onClick={onClose}>{t("Recommendations")}</DrawerLink>
+                            )}
 
-                            <p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">Workspace</p>
-                            <DrawerLink href={route('offers.index')} active={route().current('offers.*')} icon={icons.offers} onClick={onClose}>Offers</DrawerLink>
-                            <DrawerLink href={route('conversations.index')} active={route().current('conversations.*')} icon={icons.messages} onClick={onClose}>Messages</DrawerLink>
-                            <DrawerLink href={route('deals.index')} active={route().current('deals.*')} icon={icons.deals} onClick={onClose}>Deals</DrawerLink>
-                            <DrawerLink href={route('notifications.index')} active={route().current('notifications.*')} icon={icons.updates} badge={unreadCount} onClick={onClose}>Updates</DrawerLink>
+                            <p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">{t("Workspace")}</p>
+                            <DrawerLink href={route('offers.index')} active={route().current('offers.*')} icon={icons.offers} onClick={onClose}>{t("Offers")}</DrawerLink>
+                            <DrawerLink href={route('conversations.index')} active={route().current('conversations.*')} icon={icons.messages} onClick={onClose}>{t("Messages")}</DrawerLink>
+                            <DrawerLink href={route('deals.index')} active={route().current('deals.*')} icon={icons.deals} onClick={onClose}>{t("Deals")}</DrawerLink>
+                            <DrawerLink href={route('notifications.index')} active={route().current('notifications.*')} icon={icons.updates} badge={unreadCount} onClick={onClose}>{t("Updates")}</DrawerLink>
 
                             {user.is_seller && (
                                 <>
-                                    <p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">Seller</p>
-                                    <DrawerLink href={route('seller.listings.index')} active={route().current('seller.listings.*')} icon={icons.listings} onClick={onClose}>My listings</DrawerLink>
+                                    <p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">{t("Seller")}</p>
+                                    <DrawerLink href={route('seller.listings.index')} active={route().current('seller.listings.*')} icon={icons.listings} onClick={onClose}>{t("My listings")}</DrawerLink>
                                 </>
                             )}
 
                             {user.is_admin && (
                                 <>
-                                    <p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">Admin</p>
-                                    <DrawerLink href={route('admin.dashboard')} active={route().current('admin.*')} icon={icons.admin} onClick={onClose}>Admin panel</DrawerLink>
+                                    <p className="mb-2 mt-5 px-3 text-[10px] font-bold uppercase tracking-[.14em] text-[#b0aabb]">{t("Admin")}</p>
+                                    <DrawerLink href={route('admin.dashboard')} active={route().current('admin.*')} icon={icons.admin} onClick={onClose}>{t("Admin panel")}</DrawerLink>
                                 </>
                             )}
                         </nav>
 
                         {/* Footer actions */}
                         <div className="border-t border-[#eae7ef] px-3 py-3">
-                            <DrawerLink href={route('profile.edit')} active={route().current('profile.*')} icon={icons.profile} onClick={onClose}>Profile</DrawerLink>
+                            <div className="mb-3 px-3"><LanguageSwitcher /></div>
+                            <DrawerLink href={route('profile.edit')} active={route().current('profile.*')} icon={icons.profile} onClick={onClose}>{t("Profile")}</DrawerLink>
                             <Link
                                 href={route('logout')}
                                 method="post"
@@ -118,7 +125,7 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
                                 className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-[14px] font-medium text-[#777286] transition active:bg-[#fef2f2] active:text-red-600"
                             >
                                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#f5f3f8] text-[#777286]">{icons.logout}</span>
-                                Log out
+                                {t('Log out')}
                             </Link>
                         </div>
                     </DialogPanel>

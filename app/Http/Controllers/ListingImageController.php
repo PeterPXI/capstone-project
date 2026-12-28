@@ -12,7 +12,9 @@ class ListingImageController extends Controller
     public function show(Request $request, BusinessListingImage $image): Response
     {
         $listing = $image->listing;
-        $isPublic = $listing->status === 'published'
+        abort_unless($listing !== null, 404);
+        $isPublic = ! $listing->trashed()
+            && $listing->status === 'published'
             && $listing->published_at !== null
             && $listing->published_at->lte(now());
         $isOwner = $request->user()?->id === $listing->seller_id;

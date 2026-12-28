@@ -43,7 +43,7 @@ class CategoryManagementController extends Controller
             'created_at' => now(),
         ]);
 
-        return back()->with('success', 'The category was created.');
+        return back()->with('success', __('The category was created.'));
     }
 
     public function toggle(Request $request, BusinessCategory $category): RedirectResponse
@@ -59,6 +59,6 @@ class CategoryManagementController extends Controller
             'created_at' => now(),
         ]);
 
-        return back()->with('success', 'The category visibility was updated.');
+        return back()->with('success', __('The category visibility was updated.'));
     }
 }

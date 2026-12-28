@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\BusinessListing;
 use App\Models\ListingReport;
-use App\Notifications\MarketplaceActivityNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class ListingReportController extends Controller
 {
@@ -14,20 +14,24 @@ class ListingReportController extends Controller
     {
         abort_unless($listing->status === BusinessListing::STATUS_PUBLISHED && $listing->published_at?->lte(now()), 404);
         abort_if($listing->seller_id === $request->user()->id, 403);
-        abort_if(ListingReport::query()->where('business_listing_id', $listing->id)->where('reporter_id', $request->user()->id)->where('status', 'open')->exists(), 409);
+
+        if (ListingReport::query()->where('business_listing_id', $listing->id)->where('reporter_id', $request->user()->id)->where('status', 'open')->exists()) {
+            throw ValidationException::withMessages([
+                'details' => __('You already have an open report for this listing.'),
+            ]);
+        }
 
         $data = $request->validate([
             'reason_code' => ['required', 'in:misleading,duplicate,prohibited,contact_request,other'],
             'details' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        ListingReport::query()->create([
+        $listing->reports()->create([
             ...$data,
-            'business_listing_id' => $listing->id,
             'reporter_id' => $request->user()->id,
             'status' => 'open',
         ]);
 
-        return back()->with('success', 'Your report was sent to the review team.');
+        return back()->with('success', __('Your report was sent to the review team.'));
     }
 }

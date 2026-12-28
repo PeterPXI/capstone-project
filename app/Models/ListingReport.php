@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ListingReport extends Model
 {
-    protected $fillable = ['reporter_id', 'reviewed_by', 'reason_code', 'details', 'status', 'resolution', 'reviewed_at'];
+    protected $fillable = ['business_listing_id', 'reporter_id', 'reviewed_by', 'reason_code', 'details', 'status', 'resolution', 'reviewed_at'];
 
     protected function casts(): array
     {

@@ -26,30 +26,43 @@ class OfferController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $listingIds = $offers->getCollection()->pluck('business_listing_id')->unique()->values();
+        $conversationIds = $listingIds->isNotEmpty()
+            ? Conversation::query()
+                ->whereIn('business_listing_id', $listingIds)
+                ->where(fn ($query) => $query->where('buyer_id', $user->id)->orWhere('seller_id', $user->id))
+                ->get(['id', 'business_listing_id', 'buyer_id', 'seller_id'])
+                ->keyBy(fn (Conversation $conversation) => "{$conversation->business_listing_id}:{$conversation->buyer_id}:{$conversation->seller_id}")
+            : collect();
+
         return Inertia::render('Offers/Index', [
-            'offers' => $offers->getCollection()->map(fn (Offer $offer) => [
-                'id' => $offer->id,
-                'slug' => $offer->listing->slug,
-                'listingTitle' => $offer->listing->title,
-                'city' => $offer->listing->city,
-                'amount' => (float) $offer->amount,
-                'currencyCode' => $offer->currency_code,
-                'terms' => $offer->terms,
-                'status' => $offer->status,
-                'isBuyer' => $offer->buyer_id === $user->id,
-                'otherParty' => $offer->buyer_id === $user->id ? $offer->seller->name : $offer->buyer->name,
-                'updatedAt' => $offer->updated_at->toDateTimeString(),
-                'conversationId' => $offer->conversation?->id,
-                'dealId' => $offer->deal?->id,
-                'revisions' => $offer->revisions->map(fn ($revision) => [
-                    'actor' => $revision->actor->name,
-                    'action' => $revision->action,
-                    'amount' => (float) $revision->amount,
-                    'currencyCode' => $revision->currency_code,
-                    'message' => $revision->message,
-                    'createdAt' => $revision->created_at->toDateTimeString(),
-                ]),
-            ]),
+            'offers' => $offers->getCollection()->map(function (Offer $offer) use ($user, $conversationIds) {
+                $conversationKey = "{$offer->business_listing_id}:{$offer->buyer_id}:{$offer->seller_id}";
+
+                return [
+                    'id' => $offer->id,
+                    'slug' => $offer->listing->slug,
+                    'listingTitle' => $offer->listing->title,
+                    'city' => $offer->listing->city,
+                    'amount' => (float) $offer->amount,
+                    'currencyCode' => $offer->currency_code,
+                    'terms' => $offer->terms,
+                    'status' => $offer->status,
+                    'isBuyer' => $offer->buyer_id === $user->id,
+                    'otherParty' => $offer->buyer_id === $user->id ? $offer->seller->name : $offer->buyer->name,
+                    'updatedAt' => $offer->updated_at->toDateTimeString(),
+                    'conversationId' => $conversationIds->get($conversationKey)?->id,
+                    'dealId' => $offer->deal?->id,
+                    'revisions' => $offer->revisions->map(fn ($revision) => [
+                        'actor' => $revision->actor?->name ?? __('Former user'),
+                        'action' => $revision->action,
+                        'amount' => (float) $revision->amount,
+                        'currencyCode' => $revision->currency_code,
+                        'message' => $revision->message,
+                        'createdAt' => $revision->created_at->toDateTimeString(),
+                    ]),
+                ];
+            }),
             'links' => $offers->linkCollection(),
         ]);
     }
@@ -68,6 +81,7 @@ class OfferController extends Controller
         $conversation = DB::transaction(function () use ($request, $listing, $data) {
             $lockedListing = BusinessListing::query()->lockForUpdate()->findOrFail($listing->id);
             abort_unless($lockedListing->status === BusinessListing::STATUS_PUBLISHED && $lockedListing->published_at?->lte(now()), 409);
+            abort_if($lockedListing->seller->trashed(), 409);
 
             $hasActiveOffer = Offer::query()
                 ->where('business_listing_id', $lockedListing->id)
@@ -76,7 +90,7 @@ class OfferController extends Controller
                 ->exists();
 
             if ($hasActiveOffer) {
-                throw ValidationException::withMessages(['amount' => 'You already have an active offer on this business.']);
+                throw ValidationException::withMessages(['amount' => __('You already have an active offer on this business.')]);
             }
 
             $offer = Offer::query()->create([
@@ -110,14 +124,17 @@ class OfferController extends Controller
             return $conversation;
         });
 
-        $listing->seller->notify(new MarketplaceActivityNotification(
-            'offer_received',
-            'New offer received',
-            "A buyer sent an offer for {$listing->title}.",
-            route('offers.index'),
-        ));
+        if (! $listing->seller->trashed()) {
+            $listing->seller->notify(new MarketplaceActivityNotification(
+                'offer_received',
+                'New offer received',
+                'A buyer sent an offer for :listing.',
+                route('offers.index'),
+                ['listing' => $listing->title],
+            ));
+        }
 
-        return redirect()->route('conversations.show', $conversation)->with('success', 'Your offer has been sent to the seller.');
+        return redirect()->route('conversations.show', $conversation)->with('success', __('Your offer has been sent to the seller.'));
     }
 
     public function respond(Request $request, Offer $offer): RedirectResponse
@@ -133,7 +150,7 @@ class OfferController extends Controller
         $isBuyerTurn = $offer->buyer_id === $user->id && $offer->status === Offer::STATUS_COUNTERED;
         abort_unless($isSellerTurn || $isBuyerTurn, 403);
 
-        [$conversation, $deal] = DB::transaction(function () use ($data, $offer, $user, $isSellerTurn) {
+        [$conversation, $deal] = DB::transaction(function () use ($data, $offer, $user) {
             $lockedOffer = Offer::query()->lockForUpdate()->findOrFail($offer->id);
             $sellerTurn = $lockedOffer->seller_id === $user->id && $lockedOffer->status === Offer::STATUS_PENDING;
             $buyerTurn = $lockedOffer->buyer_id === $user->id && $lockedOffer->status === Offer::STATUS_COUNTERED;
@@ -168,7 +185,11 @@ class OfferController extends Controller
             ]);
             $conversation->messages()->create([
                 'sender_id' => $user->id,
-                'body' => $data['message'] ?? ucfirst($action).'ed the offer at '.number_format((float) $amount, 2).' '.$lockedOffer->currency_code.'.',
+                'body' => $data['message'] ?? __(match ($action) {
+                    'accept' => 'Accepted the offer at :amount :currency.',
+                    'reject' => 'Rejected the offer at :amount :currency.',
+                    'counter' => 'Sent a counteroffer at :amount :currency.',
+                }, ['amount' => number_format((float) $amount, 2), 'currency' => $lockedOffer->currency_code]),
             ]);
             $conversation->update(['last_message_at' => now()]);
 
@@ -201,33 +222,46 @@ class OfferController extends Controller
             $recipient->notify(new MarketplaceActivityNotification(
                 'offer_updated',
                 $data['action'] === 'accept' ? 'Offer accepted' : 'Offer updated',
-                "The offer for {$offer->listing->title} was {$data['action']}ed.",
+                match ($data['action']) {
+                    'accept' => 'The offer for :listing was accepted.',
+                    'reject' => 'The offer for :listing was rejected.',
+                    'counter' => 'A counteroffer was sent for :listing.',
+                },
                 $deal ? route('deals.show', $deal) : route('offers.index'),
+                ['listing' => $offer->listing->title],
             ));
         }
 
         return $deal
-            ? redirect()->route('deals.show', $deal)->with('success', 'The offer was accepted and a deal has been opened.')
-            : redirect()->route('conversations.show', $conversation)->with('success', 'The offer response was sent.');
+            ? redirect()->route('deals.show', $deal)->with('success', __('The offer was accepted and a deal has been opened.'))
+            : redirect()->route('conversations.show', $conversation)->with('success', __('The offer response was sent.'));
     }
 
     public function withdraw(Request $request, Offer $offer): RedirectResponse
     {
-        abort_unless($offer->buyer_id === $request->user()->id, 403);
-        abort_unless(in_array($offer->status, [Offer::STATUS_PENDING, Offer::STATUS_COUNTERED], true), 409);
+        $user = $request->user();
+        $seller = DB::transaction(function () use ($offer, $user) {
+            $lockedOffer = Offer::query()->lockForUpdate()->findOrFail($offer->id);
 
-        $offer->update(['status' => Offer::STATUS_WITHDRAWN, 'responded_at' => now()]);
-        $offer->revisions()->create([
-            'actor_id' => $request->user()->id,
-            'action' => 'withdrawn',
-            'amount' => $offer->amount,
-            'currency_code' => $offer->currency_code,
-            'terms' => $offer->terms,
-        ]);
-        if (! $offer->seller->trashed()) {
-            $offer->seller->notify(new MarketplaceActivityNotification('offer_withdrawn', 'Offer withdrawn', 'A buyer withdrew their offer.', route('offers.index')));
+            abort_unless($lockedOffer->buyer_id === $user->id, 403);
+            abort_unless(in_array($lockedOffer->status, [Offer::STATUS_PENDING, Offer::STATUS_COUNTERED], true), 409);
+
+            $lockedOffer->update(['status' => Offer::STATUS_WITHDRAWN, 'responded_at' => now()]);
+            $lockedOffer->revisions()->create([
+                'actor_id' => $user->id,
+                'action' => 'withdrawn',
+                'amount' => $lockedOffer->amount,
+                'currency_code' => $lockedOffer->currency_code,
+                'terms' => $lockedOffer->terms,
+            ]);
+
+            return $lockedOffer->seller;
+        });
+
+        if (! $seller->trashed()) {
+            $seller->notify(new MarketplaceActivityNotification('offer_withdrawn', 'Offer withdrawn', 'A buyer withdrew their offer.', route('offers.index')));
         }
 
-        return back()->with('success', 'Your offer has been withdrawn.');
+        return back()->with('success', __('Your offer has been withdrawn.'));
     }
 }

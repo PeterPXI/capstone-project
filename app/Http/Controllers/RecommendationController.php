@@ -71,19 +71,19 @@ class RecommendationController extends Controller
                 'data' => $listings->getCollection()->map(function (BusinessListing $listing) use ($hasPreferences, $maxScore, $categories, $country, $region, $currency, $minimum, $maximum) {
                     $reasons = [];
                     if ($categories !== [] && in_array($listing->category?->slug, $categories, true)) {
-                        $reasons[] = 'Matches a category you selected';
+                        $reasons[] = __('Matches a category you selected');
                     }
                     if ($country && strtoupper($listing->country_code) === strtoupper($country)) {
-                        $reasons[] = 'In your preferred country';
+                        $reasons[] = __('In your preferred country');
                     }
                     if ($region !== '' && str_contains(mb_strtolower($listing->region ?? $listing->city), mb_strtolower($region))) {
-                        $reasons[] = 'Matches your preferred region';
+                        $reasons[] = __('Matches your preferred region');
                     }
                     $price = (float) $listing->asking_price;
                     if ($currency && $listing->currency_code === strtoupper($currency)
                         && ($minimum === null || $price >= $minimum)
                         && ($maximum === null || $price <= $maximum)) {
-                        $reasons[] = 'Asking price is within your budget';
+                        $reasons[] = __('Asking price is within your budget');
                     }
                     $score = $hasPreferences && $maxScore > 0
                         ? (int) round(((int) ($listing->match_score ?? 0) / $maxScore) * 100)

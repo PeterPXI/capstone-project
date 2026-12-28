@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import type { PageProps } from '@/types';
 import BuyerPreferencesForm from './BuyerPreferencesForm';
@@ -18,12 +19,10 @@ export default function Edit({
     return (
         <AuthenticatedLayout
             header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Profile
-                </h2>
+                <h2 className="text-xl font-semibold leading-tight text-gray-800">{t("Profile")} </h2>
             }
         >
-            <Head title="Profile" />
+            <Head title={t("Profile")} />
 
             <div className="py-12">
                 <div className="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">

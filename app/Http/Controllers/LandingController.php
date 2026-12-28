@@ -4,14 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\BusinessCategory;
 use App\Models\BusinessListing;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class LandingController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): Response|RedirectResponse
     {
+        if ($request->user()) {
+            return redirect()->route('dashboard');
+        }
+
         $listings = BusinessListing::published()
             ->with(['category:id,name,slug', 'images:id,business_listing_id,path,alt_text'])
             ->latest('published_at')
@@ -40,6 +45,7 @@ class LandingController extends Controller
             'city' => $listing->city,
             'region' => $listing->region ?? $listing->country_code,
             'countryCode' => $listing->country_code,
+            'isRemote' => (bool) $listing->is_remote,
             'price' => (float) $listing->asking_price,
             'currencyCode' => $listing->currency_code,
             'revenue' => $listing->monthly_revenue !== null ? (float) $listing->monthly_revenue : null,

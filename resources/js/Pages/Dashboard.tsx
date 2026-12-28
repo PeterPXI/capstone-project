@@ -1,138 +1,67 @@
+import { t, formatNumber, formatDate, formatCurrency } from '@/lib/i18n';
 import { Head, Link } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import type { User } from '@/types';
+import BusinessListingCard, { type BusinessCardData } from '@/Components/BusinessListingCard';
+import { icons } from '@/Components/Sidebar';
+import type { PageProps } from '@/types';
 
-type RecentListing = { id: number; title: string; slug: string; status: string; asking_price: string; currency_code: string; updated_at: string; category: { name: string } | null };
+type RecentListing = { id: number; title: string; slug: string; status: string; updated_at: string; category: { name: string } | null };
+type RecentOffer = { id: number; title: string; amount: number; currencyCode: string; status: string; needsResponse: boolean };
+type Stats = { listings: number; inReview: number; favorites: number; offersReceived: number; offersSent: number; deals: number };
+const labels: Record<string, string> = { draft: 'Draft', pending_review: 'In review', published: 'Published', rejected: 'Changes requested', paused: 'Paused', sold: 'Sold', under_offer: 'Under offer', pending: 'Waiting for seller', countered: 'Counteroffer', accepted: 'Accepted', withdrawn: 'Withdrawn' };
+const panel = 'min-w-0 rounded-2xl border border-[#e9e5ef] bg-white p-5 sm:p-6';
+const action = 'text-xs font-semibold text-[#6330d4]';
 
-const labels: Record<string, string> = { draft: 'Draft', pending_review: 'In review', published: 'Published', rejected: 'Changes requested', paused: 'Paused', sold: 'Sold' };
-
-const statIcons: Record<string, React.ReactNode> = {
-    'My business listings': <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none"><rect x="3" y="3" width="14" height="14" rx="3" stroke="currentColor" strokeWidth="1.5"/><path d="M7 8h6M7 11h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>,
-    'Listings in review': <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5"/><path d="M10 6v4l3 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>,
-    'Saved opportunities': <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none"><path d="M16.8 7.8c0 3.6-6.8 8.2-6.8 8.2s-6.8-4.6-6.8-8.2a3.8 3.8 0 0 1 6.8-2.3 3.8 3.8 0 0 1 6.8 2.3Z" stroke="currentColor" strokeWidth="1.5"/></svg>,
-    'Offers sent': <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none"><path d="M17 3 3 9l5.5 2.5m8.5-8.5-8.5 8.5m8.5-8.5L11.5 17l-3-5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>,
-    'Offers received': <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none"><path d="M3 17 17 11l-5.5-2.5M3 17l8.5-8.5M3 17 8.5 3l3 5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>,
-    'Deals': <svg className="h-5 w-5" viewBox="0 0 20 20" fill="none"><path d="M3 10.5 7.5 15 17 5.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>,
-};
-
-export default function Dashboard({ auth, stats, recentListings }: { auth: { user: User }; stats: { listings: number; inReview: number; favorites: number; offersReceived: number; offersSent: number; deals: number }; recentListings: RecentListing[] }) {
+export default function Dashboard({ auth, notifications, stats, recentListings, savedListings, recentOffers }: PageProps<{
+    stats: Stats; recentListings: RecentListing[]; savedListings: BusinessCardData[]; recentOffers: RecentOffer[];
+}>) {
     const user = auth.user;
+    const metrics = [
+        { label: 'My listings', value: stats.listings, href: route('seller.listings.index'), icon: icons.listings, show: user.is_seller },
+        { label: 'In review', value: stats.inReview, href: route('seller.listings.index'), icon: icons.updates, show: user.is_seller },
+        { label: 'Saved opportunities', value: stats.favorites, href: '#saved-opportunities', icon: icons.explore, show: user.is_buyer },
+        { label: 'Offers sent', value: stats.offersSent, href: route('offers.index'), icon: icons.offers, show: user.is_buyer },
+        { label: 'Offers received', value: stats.offersReceived, href: route('offers.index'), icon: icons.offers, show: user.is_seller },
+        { label: 'Your deals', value: stats.deals, href: route('deals.index'), icon: icons.deals, show: true },
+    ].filter((metric) => metric.show);
 
     return (
         <AuthenticatedLayout>
-            <Head title="Your DealExit dashboard" />
-            <main className="min-h-screen bg-[#fcfbfe] px-4 py-6 sm:px-6 lg:px-8">
-                <div className="mx-auto max-w-6xl">
-                    {/* Header */}
-                    <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-                        <div>
-                            <p className="text-xs font-bold uppercase tracking-[.16em] text-[#7148bf]">Your DealExit workspace</p>
-                            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#211b34] sm:text-3xl">
-                                Welcome, {user.name.split(' ')[0]}
-                            </h1>
-                            <p className="mt-1 text-sm text-[#777286]">Keep your opportunities and next steps in one place.</p>
+            <Head title={t("Your dashboard")} />
+            <main className="mx-auto max-w-7xl space-y-7 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+                <section className="relative overflow-hidden rounded-3xl bg-[#25183f] p-6 text-white sm:p-8">
+                    <div aria-hidden="true" className="pointer-events-none absolute -end-12 -top-24 h-72 w-72 rounded-full bg-[#8054d9]/25 blur-3xl" />
+                    <div className="relative flex flex-col justify-between gap-6 xl:flex-row xl:items-center">
+                        <div className="max-w-xl">
+                            <p className="text-xs font-semibold uppercase tracking-[.18em] text-[#cbb8f0]">{t(user.is_seller && user.is_buyer ? 'Your business hub' : user.is_seller ? 'Seller workspace' : 'Buyer workspace')}</p>
+                            <h1 className="mt-3 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{t('Welcome back, {name}.', { name: user.name.split(' ')[0] })}</h1>
+                            <p className="mt-3 text-sm leading-6 text-[#c9c1d6]">{t("Your offers, conversations, and latest updates. Everything you need for your next move.")}</p>
                         </div>
-                        {user.is_seller && (
-                            <Link href={route('seller.listings.create')} className="inline-flex h-11 items-center justify-center rounded-full bg-[#6330d4] px-5 text-sm font-semibold text-white transition hover:bg-[#5424c3] sm:self-auto">
-                                <svg className="mr-2 h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12m-6-6h12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-                                Create a listing
-                            </Link>
-                        )}
+                        <div className="flex flex-wrap gap-3">
+                            <Link href={route(user.is_seller ? 'seller.listings.create' : 'recommendations.index')} className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#442776]">{t(user.is_seller ? '+ Create a listing' : 'Find my matches')}</Link>
+                            <Link href={route('offers.index')} className="rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10">{t("View my offers →")}</Link>
+                        </div>
                     </div>
-
-                    {/* Stats grid */}
-                    <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-4 lg:grid-cols-3">
-                        {[
-                            { label: 'My business listings', value: stats.listings, href: route('seller.listings.index'), show: user.is_seller },
-                            { label: 'Listings in review', value: stats.inReview, href: route('seller.listings.index'), show: user.is_seller },
-                            { label: 'Saved opportunities', value: stats.favorites, href: route('businesses.index'), show: true },
-                            { label: 'Offers sent', value: stats.offersSent, href: route('offers.index'), show: true },
-                            { label: 'Offers received', value: stats.offersReceived, href: route('offers.index'), show: user.is_seller },
-                            { label: 'Deals', value: stats.deals, href: route('deals.index'), show: true },
-                        ].filter((item) => item.show).map((item) => (
-                            <Link
-                                key={item.label}
-                                href={item.href}
-                                className="group rounded-2xl border border-[#eae7ef] bg-white p-4 transition hover:border-[#d7c9ef] hover:shadow-sm sm:p-5"
-                            >
-                                <div className="flex items-center justify-between">
-                                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f5f3f8] text-[#777286] transition group-hover:bg-[#f2edfb] group-hover:text-[#6330d4]">
-                                        {statIcons[item.label] ?? statIcons['Deals']}
-                                    </span>
-                                </div>
-                                <p className="mt-3 text-xs font-medium text-[#777286]">{item.label}</p>
-                                <p className="mt-1 text-2xl font-bold tracking-tight text-[#211b34] sm:text-3xl">{item.value}</p>
-                                <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#6330d4] opacity-0 transition group-hover:opacity-100">
-                                    Open <span aria-hidden="true">→</span>
-                                </span>
-                            </Link>
-                        ))}
-                    </div>
-
-                    {/* Content grid */}
-                    <div className="mt-6 grid gap-5 sm:mt-8 lg:grid-cols-[1.3fr_.7fr]">
-                        {/* Recent listings */}
-                        <section className="rounded-2xl border border-[#eae7ef] bg-white p-5 sm:p-6">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <h2 className="text-lg font-semibold text-[#272238]">Recent listings</h2>
-                                    <p className="mt-1 text-xs text-[#888395]">The latest changes to your seller workspace.</p>
-                                </div>
-                                {user.is_seller && (
-                                    <Link href={route('seller.listings.index')} className="text-xs font-semibold text-[#6330d4]">View all</Link>
-                                )}
-                            </div>
-                            {recentListings.length ? (
-                                <div className="mt-4 divide-y divide-[#f0eef4]">
-                                    {recentListings.map((listing) => (
-                                        <div key={listing.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-                                            <div className="min-w-0">
-                                                <Link href={route('businesses.show', listing.slug)} className="block truncate font-semibold text-[#302b41] hover:text-[#6330d4]">
-                                                    {listing.title}
-                                                </Link>
-                                                <p className="mt-1 text-xs text-[#888395]">
-                                                    {listing.category?.name ?? 'Other'} · Updated {new Date(listing.updated_at).toLocaleDateString()}
-                                                </p>
-                                            </div>
-                                            <span className="w-fit rounded-full bg-[#f2edfb] px-3 py-1.5 text-[10px] font-semibold text-[#6330d4]">
-                                                {labels[listing.status] ?? listing.status}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="mt-5 rounded-xl bg-[#faf9fc] p-6 text-center sm:p-7">
-                                    <p className="text-sm font-semibold text-[#302b41]">Your listing workspace is ready</p>
-                                    <p className="mt-1 text-xs text-[#888395]">Create a draft when you're ready to share a business.</p>
-                                    {user.is_seller && (
-                                        <Link href={route('seller.listings.create')} className="mt-4 inline-flex rounded-full bg-[#6330d4] px-4 py-2 text-xs font-semibold text-white">
-                                            Start a listing
-                                        </Link>
-                                    )}
-                                </div>
-                            )}
-                        </section>
-
-                        {/* What's next card */}
-                        <section className="rounded-2xl bg-[#211b34] p-5 text-white sm:p-6">
-                            <p className="text-xs font-bold uppercase tracking-[.16em] text-[#c7b4f0]">What's next</p>
-                            <h2 className="mt-3 text-xl font-semibold">Find a good next move.</h2>
-                            <p className="mt-2 text-sm leading-6 text-[#c4bdcf]">
-                                Browse owner shared businesses, save opportunities, and build your plan for the next chapter.
-                            </p>
-                            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                                <Link href={route('businesses.index')} className="inline-flex justify-center rounded-full bg-white px-4 py-2.5 text-xs font-semibold text-[#34264e]">
-                                    Explore businesses
-                                </Link>
-                                {user.is_buyer && (
-                                    <Link href={route('recommendations.index')} className="inline-flex justify-center rounded-full border border-white/30 px-4 py-2.5 text-xs font-semibold text-white">
-                                        My matches
-                                    </Link>
-                                )}
-                            </div>
-                        </section>
-                    </div>
+                </section>
+                <section aria-label={t("Account overview")} className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+                    {metrics.map((metric) => {
+                        const content = <><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f2edfb] text-[#6330d4]">{metric.icon}</span><p className="mt-4 text-xs font-medium text-[#777286]">{t(metric.label)}</p><div className="mt-1 flex items-end justify-between"><p className="text-3xl font-semibold tracking-tight text-[#211b34]">{formatNumber(metric.value)}</p><span aria-hidden="true" className="text-[#9c87bd]">↗</span></div></>;
+                        const className = 'min-w-0 rounded-2xl border border-[#e9e5ef] bg-white p-4 transition hover:border-[#cbb7ef] hover:shadow-sm sm:p-5';
+                        return metric.href.startsWith('#') ? <a key={metric.label} href={metric.href} className={className}>{content}</a> : <Link key={metric.label} href={metric.href} className={className}>{content}</Link>;
+                    })}
+                </section>
+                <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                    <section className={panel}>
+                        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-[#211b34]">{t("Your latest offers")}</h2><p className="mt-1 text-xs text-[#777286]">{t("Follow your negotiations and responses.")}</p></div><Link href={route('offers.index')} className={action}>{t("View all →")}</Link></div>
+                        {recentOffers.length ? <div className="mt-4 divide-y divide-[#f0edf4]">{recentOffers.map((offer) => <Link key={offer.id} href={route('offers.index')} className="flex flex-wrap items-center justify-between gap-3 rounded-lg py-4 hover:bg-[#faf9fc]"><div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold text-[#302b41]">{offer.title}</p><p className="mt-1 text-xs text-[#777286]">{formatCurrency(offer.amount, offer.currencyCode)}</p></div><span className={`rounded-full px-3 py-1.5 text-[10px] font-semibold ${offer.needsResponse ? 'bg-amber-50 text-amber-800' : 'bg-[#f2edfb] text-[#6330d4]'}`}>{t(offer.needsResponse ? 'Response needed' : labels[offer.status] ?? offer.status)}</span></Link>)}</div> : <div className="mt-5 rounded-xl bg-[#f8f7fb] p-6 text-center"><p className="text-sm font-semibold text-[#302b41]">{t("No negotiations yet")}</p><p className="mt-2 text-xs leading-5 text-[#777286]">{t(user.is_buyer ? 'Explore a business and send an offer to start a conversation.' : 'Offers from interested buyers will appear here.')}</p><Link href={route(user.is_buyer ? 'businesses.index' : 'seller.listings.index')} className={`mt-4 inline-block ${action}`}>{t(user.is_buyer ? 'Explore opportunities →' : 'Manage my listings →')}</Link></div>}
+                    </section>
+                    <section className={panel}>
+                        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-[#211b34]">{t("News & updates")}</h2><p className="mt-1 text-xs text-[#777286]">{t('{count} unread account updates', { count: formatNumber(notifications.unreadCount) })}</p></div><Link href={route('notifications.index')} className={action}>{t("View all →")}</Link></div>
+                        {notifications.items.length ? <div className="mt-4 divide-y divide-[#f0edf4]">{notifications.items.map((item) => <Link href={item.url} key={item.id} className="flex gap-3 rounded-lg py-4 hover:bg-[#faf9fc]"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#6330d4]" /><div className="min-w-0"><p className="break-words text-sm font-semibold text-[#302b41]">{item.title}</p><p className="mt-1 break-words text-xs leading-5 text-[#777286]">{item.body}</p><time dateTime={item.createdAt} className="mt-2 block text-[10px] text-[#9993a4]">{formatDate(item.createdAt)}</time></div></Link>)}</div> : <div className="mt-5 rounded-xl bg-[#f8f7fb] p-6 text-center"><p className="text-sm font-semibold text-[#302b41]">{t("You're all caught up")}</p><p className="mt-2 text-xs leading-5 text-[#777286]">{t("New messages, offers, and deal progress will appear here.")}</p><Link href={route('conversations.index')} className={`mt-4 inline-block ${action}`}>{t("Open messages →")}</Link></div>}
+                    </section>
                 </div>
+                {user.is_seller && <section className={panel}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold text-[#211b34]">{t("Your recent listings")}</h2><Link href={route('seller.listings.index')} className={action}>{t("Manage listings →")}</Link></div>{recentListings.length ? <div className="mt-4 divide-y divide-[#f0edf4]">{recentListings.map((listing) => <Link key={listing.id} href={route('businesses.show', listing.slug)} className="flex flex-wrap items-center justify-between gap-3 py-4"><div className="min-w-0"><p className="break-words text-sm font-semibold text-[#302b41]">{listing.title}</p><p className="mt-1 text-xs text-[#777286]">{t(listing.category?.name ?? 'Other')} · {formatDate(listing.updated_at)}</p></div><span className="rounded-full bg-[#f2edfb] px-3 py-1.5 text-[10px] font-semibold text-[#6330d4]">{t(labels[listing.status] ?? listing.status)}</span></Link>)}</div> : <p className="mt-4 rounded-xl bg-[#f8f7fb] p-6 text-sm text-[#777286]">{t("Create your first draft to start your seller journey.")}</p>}</section>}
+                {user.is_buyer && <section id="saved-opportunities" className="scroll-mt-24"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-[#211b34]">{t("Your saved opportunities")}</h2><p className="mt-1 text-xs text-[#777286]">{t("Revisit the businesses on your shortlist.")}</p></div><Link href={route('recommendations.index')} className={action}>{t("More matches →")}</Link></div>{savedListings.length ? <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">{savedListings.map((listing) => <BusinessListingCard key={listing.id} listing={listing} saved />)}</div> : <div className="rounded-2xl border border-dashed border-[#d8cfea] bg-white p-7 text-center"><p className="text-sm font-semibold text-[#302b41]">{t("Build your shortlist")}</p><p className="mt-1 text-xs leading-5 text-[#777286]">{t("Save businesses while you browse and return to them here.")}</p><Link href={route('businesses.index')} className="mt-4 inline-flex rounded-xl bg-[#6330d4] px-5 py-2.5 text-xs font-semibold text-white">{t("Explore businesses")}</Link></div>}</section>}
             </main>
         </AuthenticatedLayout>
     );

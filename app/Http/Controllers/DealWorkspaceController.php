@@ -53,7 +53,7 @@ class DealWorkspaceController extends Controller
                     'mimeType' => $document->mime_type,
                     'uploadedBy' => $document->uploader?->name ?? 'DealExit',
                     'createdAt' => $document->created_at->toDateTimeString(),
-                    'downloadUrl' => route('deals.documents.download', [$deal, $document]),
+                    'downloadUrl' => route('deals.documents.download', $document),
                 ]),
             ],
             'currentUserId' => $request->user()->id,
@@ -82,9 +82,9 @@ class DealWorkspaceController extends Controller
             'status' => 'task_created',
             'summary' => 'A shared task was added: '.$task->title,
         ]);
-        $this->notifyOtherParty($deal, $request->user()->id, 'deal_task', 'A deal task was added', "A task was added to {$deal->listing->title}.");
+        $this->notifyOtherParty($deal, $request->user()->id, 'deal_task', 'A deal task was added', 'A task was added to :listing.');
 
-        return back()->with('success', 'The shared task was added.');
+        return back()->with('success', __('The shared task was added.'));
     }
 
     public function updateTask(Request $request, Deal $deal, DealTask $task): RedirectResponse
@@ -103,9 +103,9 @@ class DealWorkspaceController extends Controller
             'status' => 'task_'.$data['status'],
             'summary' => 'The task "'.$task->title.'" was marked '.$data['status'].'.',
         ]);
-        $this->notifyOtherParty($deal, $request->user()->id, 'deal_task', 'A deal task changed', "A task on {$deal->listing->title} was marked {$data['status']}.");
+        $this->notifyOtherParty($deal, $request->user()->id, 'deal_task', 'A deal task changed', 'A task on :listing was marked :status.', ['status' => $data['status']]);
 
-        return back()->with('success', 'The task status was updated.');
+        return back()->with('success', __('The task status was updated.'));
     }
 
     public function uploadDocument(Request $request, Deal $deal): RedirectResponse
@@ -118,7 +118,7 @@ class DealWorkspaceController extends Controller
 
         $file = $data['document'];
         $path = $file->store("deals/{$deal->id}", 'local');
-        abort_if($path === false, 500, 'The document could not be stored.');
+        abort_if($path === false, 500, __('The document could not be stored.'));
 
         $originalName = basename(str_replace('\\', '/', $file->getClientOriginalName()));
         $originalName = preg_replace('/[\x00-\x1F\x7F]/u', '', $originalName) ?: 'deal-document';
@@ -139,9 +139,9 @@ class DealWorkspaceController extends Controller
             'status' => 'document_uploaded',
             'summary' => 'A shared document was uploaded: '.$document->original_name,
         ]);
-        $this->notifyOtherParty($deal, $request->user()->id, 'deal_document', 'A deal document was uploaded', "A document was shared in the deal for {$deal->listing->title}.");
+        $this->notifyOtherParty($deal, $request->user()->id, 'deal_document', 'A deal document was uploaded', 'A document was shared in the deal for :listing.');
 
-        return back()->with('success', 'The document was added to the private deal workspace.');
+        return back()->with('success', __('The document was added to the private deal workspace.'));
     }
 
     public function downloadDocument(Request $request, DealDocument $document): StreamedResponse
@@ -168,11 +168,11 @@ class DealWorkspaceController extends Controller
         abort_unless(in_array($request->user()->id, [$deal->buyer_id, $deal->seller_id], true), 404);
     }
 
-    private function notifyOtherParty(Deal $deal, int $actorId, string $activity, string $title, string $body): void
+    private function notifyOtherParty(Deal $deal, int $actorId, string $activity, string $title, string $body, array $parameters = []): void
     {
         $recipient = $deal->buyer_id === $actorId ? $deal->seller : $deal->buyer;
         if (! $recipient->trashed()) {
-            $recipient->notify(new MarketplaceActivityNotification($activity, $title, $body, route('deals.workspace', $deal)));
+            $recipient->notify(new MarketplaceActivityNotification($activity, $title, $body, route('deals.workspace', $deal), ['listing' => $deal->listing->title, ...$parameters]));
         }
     }
 }

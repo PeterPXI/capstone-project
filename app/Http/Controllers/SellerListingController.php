@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreBusinessListingRequest;
 use App\Models\BusinessCategory;
 use App\Models\BusinessListing;
+use App\Models\BusinessListingImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -69,8 +70,8 @@ class SellerListingController extends Controller
         $this->attachImages($request, $listing);
 
         return redirect()->route('seller.listings.index')->with('success', $status === BusinessListing::STATUS_PENDING_REVIEW
-            ? 'Your business has been sent for review.'
-            : 'Your draft has been saved.');
+            ? __('Your business has been sent for review.')
+            : __('Your draft has been saved.'));
     }
 
     public function edit(Request $request, BusinessListing $listing): Response
@@ -84,9 +85,10 @@ class SellerListingController extends Controller
                 ...$listing->only([
                     'id', 'slug', 'title', 'category_id', 'description', 'city', 'region', 'country_code',
                     'is_remote', 'asking_price', 'currency_code', 'monthly_revenue', 'monthly_expenses',
-                    'business_age_years', 'reason_for_exit', 'assets_summary', 'status',
+                    'business_age_years', 'reason_for_exit', 'assets_summary', 'status', 'moderation_notes',
                 ]),
                 'images' => $listing->images->map(fn ($image) => [
+                    'id' => $image->id,
                     'url' => route('listing-images.show', $image->id),
                     'alt' => $image->alt_text,
                 ]),
@@ -102,7 +104,7 @@ class SellerListingController extends Controller
 
         $existingImages = $listing->images()->count();
         if ($existingImages + count($request->file('images', [])) > 8) {
-            return back()->withErrors(['images' => 'A listing can have up to 8 photos. Remove or reduce photos before adding more.']);
+            return back()->withErrors(['images' => __('A listing can have up to 8 photos. Remove or reduce photos before adding more.')]);
         }
 
         $wasPublic = in_array($listing->status, [BusinessListing::STATUS_PUBLISHED, BusinessListing::STATUS_PAUSED], true);
@@ -119,8 +121,20 @@ class SellerListingController extends Controller
         $this->attachImages($request, $listing);
 
         return redirect()->route('seller.listings.index')->with('success', $wasPublic || $requestedStatus === BusinessListing::STATUS_PENDING_REVIEW
-            ? 'Your changes have been sent for review.'
-            : 'Your draft has been updated.');
+            ? __('Your changes have been sent for review.')
+            : __('Your draft has been updated.'));
+    }
+
+    public function destroyImage(Request $request, BusinessListing $listing, BusinessListingImage $image): RedirectResponse
+    {
+        abort_unless($listing->seller_id === $request->user()->id && $image->business_listing_id === $listing->id, 404);
+        $this->authorize('update', $listing);
+
+        $path = $image->path;
+        $image->delete();
+        Storage::disk('public')->delete($path);
+
+        return back()->with('success', __('The photo was removed.'));
     }
 
     public function destroy(Request $request, BusinessListing $listing): RedirectResponse
@@ -128,15 +142,16 @@ class SellerListingController extends Controller
         abort_unless($listing->seller_id === $request->user()->id, 404);
         $this->authorize('delete', $listing);
         $paths = $listing->images()->pluck('path')->all();
+        $listing->images()->delete();
         $listing->delete();
         Storage::disk('public')->delete($paths);
 
-        return back()->with('success', 'The listing was removed.');
+        return back()->with('success', __('The listing was removed.'));
     }
 
     private function attachImages(StoreBusinessListingRequest $request, BusinessListing $listing): void
     {
-        $sortOrder = $listing->images()->count();
+        $sortOrder = (int) ($listing->images()->max('sort_order') ?? -1) + 1;
         foreach ($request->file('images', []) as $index => $file) {
             $path = $file->store('business-listings/'.$listing->id, 'public');
             $listing->images()->create([

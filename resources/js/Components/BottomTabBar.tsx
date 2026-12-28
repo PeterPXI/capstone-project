@@ -1,3 +1,4 @@
+import { t, formatNumber } from '@/lib/i18n';
 import { Link, usePage } from '@inertiajs/react';
 import type { PageProps } from '@/types';
 
@@ -7,7 +8,7 @@ export default function BottomTabBar() {
 
     const tabs = [
         {
-            label: 'Home',
+            label: 'Dashboard',
             href: route('dashboard'),
             active: route().current('dashboard'),
             icon: (
@@ -61,12 +62,13 @@ export default function BottomTabBar() {
     ];
 
     return (
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#eae7ef] bg-white/95 pb-safe backdrop-blur-lg md:hidden" aria-label="Quick navigation">
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#eae7ef] bg-white/95 pb-safe backdrop-blur-lg md:hidden" aria-label={t("Quick navigation")}>
             <div className="flex items-center justify-around px-1 pt-1.5 pb-1.5">
                 {tabs.map((tab) => (
                     <Link
                         key={tab.label}
                         href={tab.href}
+                        aria-current={tab.active ? 'page' : undefined}
                         className={`relative flex min-w-0 flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 transition ${
                             tab.active
                                 ? 'text-[#6330d4]'
@@ -76,12 +78,12 @@ export default function BottomTabBar() {
                         <span className="relative">
                             {tab.icon}
                             {tab.badge !== undefined && tab.badge > 0 && (
-                                <span className="absolute -right-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#6330d4] px-1 text-[9px] font-bold text-white">
-                                    {tab.badge > 9 ? '9+' : tab.badge}
+                                <span className="absolute -end-1.5 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#6330d4] px-1 text-[9px] font-bold text-white">
+                                    {tab.badge > 9 ? `${formatNumber(9)}+` : formatNumber(tab.badge)}
                                 </span>
                             )}
                         </span>
-                        <span className="text-[10px] font-medium">{tab.label}</span>
+                        <span className="text-[10px] font-medium">{t(tab.label)}</span>
                         {tab.active && (
                             <span className="absolute -top-1.5 h-0.5 w-6 rounded-full bg-[#6330d4]" />
                         )}
